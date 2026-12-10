@@ -1,0 +1,30 @@
+services:
+  db:
+    extends:
+      file: ../base/docker-compose.yaml
+      service: db
+    env_file:
+      - db.env
+
+  ecrnow:
+    extends:
+      file: ../base/docker-compose.yaml
+      service: ecrnow
+    env_file:
+      - ecrnow.env
+
+  ui:
+    extends:
+      file: ../base/docker-compose.yaml
+      service: ui
+    env_file:
+      - ui.env
+
+volumes:
+  db-data: {}
+
+networks:
+  internal:
+  ingress:
+    external: true
+    name: external_web

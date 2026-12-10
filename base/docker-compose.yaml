@@ -1,0 +1,81 @@
+services:
+  db:
+    image: postgres:${POSTGRES_IMAGE_TAG:-17}
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-ecrnow}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ecrnow}
+      POSTGRES_DB: ${POSTGRES_DB:-ecrnow}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      - ./db:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test:
+        - CMD
+        - pg_isready
+        - --user=${POSTGRES_USER:-ecrnow}
+        - --dbname=${POSTGRES_DB:-ecrnow}
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+    networks:
+      - internal
+
+  ecrnow:
+    image: drajerhealth/ecr-now:${ECRNOW_IMAGE_TAG:-ecr-now-4.0.4-lts}
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      jdbc.url: jdbc:postgresql://db:5432/${POSTGRES_DB:-ecrnow}
+      jdbc.username: ${POSTGRES_USER:-ecrnow}
+      jdbc.password: ${POSTGRES_PASSWORD:-ecrnow}
+      security.key: ${ECRNOW_SECURITY_KEY:-changeme}
+      logging.file.name: /config/ecrnow.log
+      kar.directory: /config/kars
+      bsa.output.directory: /config/bsa-output/
+      custom-query.directory: /config/custom-queries
+      ersd.file.location: /config/dummy.json
+      schematron.file.location: /config/schematron/CDAR2_IG_PHCASERPT_R2_STU1.1_SCHEMATRON.sch
+      xsd.schemas.location: /config/schemas/CDA_SDTC.xsd
+      jwks.keystore.location: /secret/ecr-now.p12
+      disable.hostname.verifier: "true"
+    volumes:
+      - ./ecrnow:/config
+      - ./ecrnow/secret:/secret
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.ecrnow-${COMPOSE_PROJECT_NAME}.rule=Host(`ecrnow.${BASE_DOMAIN}`)
+      - traefik.http.routers.ecrnow-${COMPOSE_PROJECT_NAME}.entrypoints=websecure
+      - traefik.http.routers.ecrnow-${COMPOSE_PROJECT_NAME}.tls=true
+      - traefik.http.routers.ecrnow-${COMPOSE_PROJECT_NAME}.tls.certresolver=letsencrypt
+      - traefik.http.services.ecrnow-${COMPOSE_PROJECT_NAME}.loadbalancer.server.port=8081
+    networks:
+      - ingress
+      - internal
+
+  ui:
+    image: drajerhealth/ecr-now:${UI_IMAGE_TAG:-ecr-now-ui-lts}
+    environment:
+      REACT_APP_ECR_BASE_URL: https://ecrnow.${BASE_DOMAIN}
+      REACT_APP_BYPASS_AUTH: "true"
+    depends_on:
+      - ecrnow
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.ui-${COMPOSE_PROJECT_NAME}.rule=Host(`ui.${BASE_DOMAIN}`)
+      - traefik.http.routers.ui-${COMPOSE_PROJECT_NAME}.entrypoints=websecure
+      - traefik.http.routers.ui-${COMPOSE_PROJECT_NAME}.tls=true
+      - traefik.http.routers.ui-${COMPOSE_PROJECT_NAME}.tls.certresolver=letsencrypt
+      - traefik.http.services.ui-${COMPOSE_PROJECT_NAME}.loadbalancer.server.port=3000
+    networks:
+      - ingress
+
+volumes:
+  db-data: {}
+
+networks:
+  internal:
+  ingress:
+    external: true
+    name: external_web

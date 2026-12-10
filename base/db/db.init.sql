@@ -1,0 +1,3 @@
+---- ecrnow ----
+-- POSTGRES_DB already creates the primary database on first boot.
+-- Add additional databases here if needed by other services.

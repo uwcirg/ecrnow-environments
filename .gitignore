@@ -1,0 +1,6 @@
+*.env
+!default.env
+!*.env.default
+
+# Override global ignores for project config
+!base/db/*.sql
